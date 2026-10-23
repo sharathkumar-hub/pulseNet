@@ -1,0 +1,110 @@
+@import "tailwindcss";
+
+/* ── Global box model reset to prevent navbar overflow ── */
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html {
+  max-width: 100vw;
+}
+
+@layer base {
+  :root {
+    color-scheme: dark;
+    --bg-main: #080C14;
+    --text-main: #F8FAFC;
+    --card-bg: #0F172A;
+    --border-color: #1E293B;
+  }
+
+  html.light {
+    color-scheme: light;
+    --bg-main: #F8FAFC;
+    --text-main: #0F172A;
+    --card-bg: #FFFFFF;
+    --border-color: #E2E8F0;
+  }
+
+  html.light body {
+    background-color: #F8FAFC;
+    color: #0F172A;
+  }
+  
+  html.dark body {
+    background-color: #080C14;
+    color: #F8FAFC;
+  }
+
+  body {
+    transition: background-color 0.2s ease-in-out, color 0.2s ease-in-out;
+    overflow-x: hidden; /* fallback guard only — layout itself must not overflow */
+    min-width: 0;
+  }
+}
+
+/* Custom Scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #334155;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #475569;
+}
+
+/* Emergency Signal Animations */
+@keyframes pulse-ring {
+  0% {
+    transform: scale(0.95);
+    opacity: 0.8;
+  }
+  50% {
+    transform: scale(1.15);
+    opacity: 0.3;
+  }
+  100% {
+    transform: scale(0.95);
+    opacity: 0.8;
+  }
+}
+
+.animate-pulse-ring {
+  animation: pulse-ring 2.5s infinite cubic-bezier(0.4, 0, 0.6, 1);
+}
+
+@keyframes wave-signal {
+  0% {
+    stroke-dashoffset: 100;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+.animate-wave {
+  stroke-dasharray: 8 4;
+  animation: wave-signal 3s linear infinite;
+}
+
+/* Custom glass / surface cards */
+.glass-panel {
+  background: rgba(15, 23, 42, 0.75);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.light .glass-panel {
+  background: rgba(255, 255, 255, 0.85);
+  border-color: rgba(0, 0, 0, 0.08);
+}
