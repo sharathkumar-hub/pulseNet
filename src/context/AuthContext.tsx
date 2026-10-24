@@ -143,10 +143,13 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     roleInput: UserRole = 'PATIENT',
     password?: string
   ): Promise<{ success: boolean; message?: string }> => {
+    if (!password) {
+      return { success: false, message: 'Password is required.' };
+    }
     try {
       const res = await authApi.login({
         email,
-        password: password || 'Password123!',
+        password,
         role: roleInput,
       });
 
@@ -170,7 +173,9 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       }
       return { success: false, message: res.message || 'Login failed.' };
     } catch (err: any) {
-      return { success: false, message: err.message || 'Login error.' };
+      // Surface role-mismatch messages clearly (backend returns 403 with actualRole)
+      const msg = err.message || 'Login error.';
+      return { success: false, message: msg };
     }
   };
 
@@ -185,11 +190,11 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     organizationName?: string;
     licenseNo?: string;
   }): Promise<{ success: boolean; message?: string }> => {
+    if (!data.password) {
+      return { success: false, message: 'Password is required.' };
+    }
     try {
-      const res = await authApi.register({
-        ...data,
-        password: data.password || 'Password123!',
-      });
+      const res = await authApi.register(data);
 
       if (res.success && res.user) {
         setUser({

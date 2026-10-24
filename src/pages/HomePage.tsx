@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
-import { Radio, ArrowRight, Heart, Store, ChevronRight, UserCheck, ShieldCheck, AlertTriangle, Crosshair, Zap } from 'lucide-react';
+import { Radio, ArrowRight, Heart, Store, ChevronRight, UserCheck, ShieldCheck, AlertTriangle } from 'lucide-react';
 import { useEmergency } from '../context/EmergencyContext';
-import { HeroNetworkCanvas } from '../components/hero/HeroNetworkCanvas';
 import { EmergencySearchBox } from '../components/hero/EmergencySearchBox';
 import { CustomMapView } from '../components/map/CustomMapView';
 import { Badge } from '../components/common/Badge';
@@ -19,7 +18,6 @@ export const HomePage: React.FC = () => {
     triggerEmergencySos,
     nearbyScanResult
   } = useEmergency();
-  const [activeMode, setActiveMode] = useState<'MEDICINE' | 'BLOOD'>('MEDICINE');
   const [showNearbyPanel, setShowNearbyPanel] = useState<boolean>(true);
 
   return (
@@ -75,10 +73,9 @@ export const HomePage: React.FC = () => {
           </div>
         </div>
 
-        {/* Dynamic Canvas + Emergency Search Interface */}
+        {/* Emergency Search Interface */}
         <div className="space-y-6">
-          <HeroNetworkCanvas activeMode={activeMode} />
-          <EmergencySearchBox activeMode={activeMode} onModeChange={setActiveMode} />
+          <EmergencySearchBox />
         </div>
 
         {/* Live SOS Proximity Panel */}

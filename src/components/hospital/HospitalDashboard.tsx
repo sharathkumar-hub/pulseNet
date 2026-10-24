@@ -1,11 +1,13 @@
 import React, { useState } from 'react';
-import { Building2, Droplet, Truck, Clock, ShieldCheck, Plus, CheckCircle2, User, Phone, Bike, Play } from 'lucide-react';
+import { Building2, Droplet, Truck, Clock, ShieldCheck, Plus, CheckCircle2, User, Phone, Bike, Play, Package } from 'lucide-react';
 import { useEmergency } from '../../context/EmergencyContext';
 import { type BloodGroup } from '../../types';
 import { bloodBankApi } from '../../services/api/bloodBankApi';
+import { HospitalInventory } from './HospitalInventory';
 
 export const HospitalDashboard: React.FC = () => {
   const { bloodOrders, bloodBanks, advanceOrderStage, setActiveTrackedOrderId, setActiveTab } = useEmergency();
+  const [activeSection, setActiveSection] = useState<'blood' | 'inventory'>('blood');
 
   // Local state for Blood Bank Inventory reserves
   const [bloodReserves, setBloodReserves] = useState<{ group: BloodGroup; units: number; status: 'AVAILABLE' | 'LIMITED' | 'CRITICAL' }[]>([
@@ -84,7 +86,35 @@ export const HospitalDashboard: React.FC = () => {
         </div>
       </div>
 
-      {/* Grid: Blood Reserves Table & Active Dispatches */}
+      {/* ── Tab Navigation ─────────────────────────────────────────────── */}
+      <div className="flex gap-2 border-b border-slate-800 pb-0">
+        <button
+          type="button"
+          onClick={() => setActiveSection('blood')}
+          className={`flex items-center gap-2 px-5 py-3 text-xs font-bold rounded-t-xl transition-all border-b-2 -mb-px ${
+            activeSection === 'blood'
+              ? 'text-rose-400 border-rose-500 bg-rose-500/10'
+              : 'text-slate-400 border-transparent hover:text-slate-200 hover:bg-slate-800/50'
+          }`}
+        >
+          <Droplet className="w-4 h-4" /> Blood Reserves
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveSection('inventory')}
+          className={`flex items-center gap-2 px-5 py-3 text-xs font-bold rounded-t-xl transition-all border-b-2 -mb-px ${
+            activeSection === 'inventory'
+              ? 'text-sky-400 border-sky-500 bg-sky-500/10'
+              : 'text-slate-400 border-transparent hover:text-slate-200 hover:bg-slate-800/50'
+          }`}
+        >
+          <Package className="w-4 h-4" /> Medicine Inventory
+        </button>
+      </div>
+
+      {/* ── Tab Content ───────────────────────────────────────────────────── */}
+      {activeSection === 'blood' ? (
+      <>
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         
         {/* Left 2 Cols: Blood Reserves Inventory Table */}
@@ -216,7 +246,10 @@ export const HospitalDashboard: React.FC = () => {
           ))}
         </div>
 
-      </div>
+      </div></>
+      ) : (
+        <HospitalInventory />
+      )}
 
     </div>
   );

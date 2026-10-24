@@ -5,11 +5,14 @@ import { type BloodGroup } from '../../types';
 import { VoiceSearchButton } from '../common/VoiceSearchButton';
 
 interface EmergencySearchBoxProps {
-  activeMode: 'MEDICINE' | 'BLOOD';
-  onModeChange: (mode: 'MEDICINE' | 'BLOOD') => void;
+  activeMode?: 'MEDICINE' | 'BLOOD';
+  onModeChange?: (mode: 'MEDICINE' | 'BLOOD') => void;
 }
 
-export const EmergencySearchBox: React.FC<EmergencySearchBoxProps> = ({ activeMode, onModeChange }) => {
+export const EmergencySearchBox: React.FC<EmergencySearchBoxProps> = ({ activeMode: activeModeprop, onModeChange: onModeChangeProp }) => {
+  const [internalMode, setInternalMode] = useState<'MEDICINE' | 'BLOOD'>('MEDICINE');
+  const activeMode = activeModeprop ?? internalMode;
+  const onModeChange = onModeChangeProp ?? setInternalMode;
   const { 
     medicineSearchQuery, 
     setMedicineSearchQuery, 

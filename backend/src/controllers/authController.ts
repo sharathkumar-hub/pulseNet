@@ -84,7 +84,7 @@ export async function register(req: Request, res: Response): Promise<void> {
 
 export async function login(req: Request, res: Response): Promise<void> {
   try {
-    const { email, password, role } = req.body;
+    const { email, password, role: requestedRole } = req.body;
 
     if (!email || !password) {
       res.status(400).json({ success: false, message: 'Email and password are required.' });
@@ -103,10 +103,16 @@ export async function login(req: Request, res: Response): Promise<void> {
       return;
     }
 
-    // If a specific role was requested and user has it or can switch
-    if (role && role !== user.role && user.role === 'PATIENT') {
-      user.role = role;
-      await user.save();
+    // SECURITY: Role is ALWAYS taken from the trusted database record.
+    // If the frontend submitted a role that does not match the actual account role,
+    // reject the login to prevent role confusion / privilege escalation.
+    if (requestedRole && requestedRole !== user.role) {
+      res.status(403).json({
+        success: false,
+        message: `This account is registered as "${user.role}". Please select the correct role and try again.`,
+        actualRole: user.role,
+      });
+      return;
     }
 
     const token = generateToken(user);
