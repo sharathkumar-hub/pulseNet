@@ -35,7 +35,7 @@ interface AuthContextType {
   role: UserRole;
   isAuthenticated: boolean;
   isLoading: boolean;
-  login: (email: string, roleInput?: UserRole, password?: string) => Promise<{ success: boolean; message?: string }>;
+  login: (email: string, roleInput?: UserRole, password?: string) => Promise<{ success: boolean; message?: string; role?: UserRole }>;
   register: (data: {
     name: string;
     email: string;
@@ -46,7 +46,7 @@ interface AuthContextType {
     bloodGroup?: string;
     organizationName?: string;
     licenseNo?: string;
-  }) => Promise<{ success: boolean; message?: string }>;
+  }) => Promise<{ success: boolean; message?: string; role?: UserRole }>;
   updateProfile: (data: {
     name?: string;
     phone?: string;
@@ -169,7 +169,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
           isVerified: res.user.isVerified,
         });
         setIsLoginModalOpen(false);
-        return { success: true };
+        return { success: true, role: res.user.role as UserRole };
       }
       return { success: false, message: res.message || 'Login failed.' };
     } catch (err: any) {
@@ -212,7 +212,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
           isVerified: res.user.isVerified,
         });
         setIsLoginModalOpen(false);
-        return { success: true };
+        return { success: true, role: res.user.role as UserRole };
       }
       return { success: false, message: res.message || 'Registration failed.' };
     } catch (err: any) {

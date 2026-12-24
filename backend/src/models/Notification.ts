@@ -2,6 +2,7 @@ import mongoose, { Schema, Document } from 'mongoose';
 
 export interface INotification extends Document {
   userId?: mongoose.Types.ObjectId;
+  targetRole?: string;
   title: string;
   message: string;
   type: 'EMERGENCY' | 'BLOOD' | 'MEDICINE' | 'SYSTEM';
@@ -14,6 +15,7 @@ export interface INotification extends Document {
 const NotificationSchema = new Schema<INotification>(
   {
     userId: { type: Schema.Types.ObjectId, ref: 'User', index: true },
+    targetRole: { type: String, index: true },
     title: { type: String, required: true },
     message: { type: String, required: true },
     type: {

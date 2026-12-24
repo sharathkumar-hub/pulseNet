@@ -6,6 +6,7 @@ import { Pharmacy } from '../models/Pharmacy.js';
 import { PaymentService } from '../services/paymentService.js';
 import { realtimeService } from '../services/realtimeService.js';
 import { AuditLog } from '../models/AuditLog.js';
+import { createNotification } from './notificationController.js';
 
 export async function createOrder(req: Request, res: Response): Promise<void> {
   try {
@@ -162,6 +163,25 @@ export async function createOrder(req: Request, res: Response): Promise<void> {
       patientName,
     });
 
+    // Notify pharmacy and patient
+    createNotification({
+      userId: pharmacy.ownerId,
+      targetRole: 'PHARMACY',
+      title: `New Medicine Order (${newOrder.orderId})`,
+      message: `New reservation for ${verifiedItems.length} items (Total: ₹${calculatedTotal}) by ${patientName}.`,
+      type: 'MEDICINE',
+    }).catch(() => {});
+
+    if (newOrder.userId) {
+      createNotification({
+        userId: newOrder.userId,
+        targetRole: 'PATIENT',
+        title: `Order Received (${newOrder.orderId})`,
+        message: `Your medicine order at ${pharmacy.name} has been placed. Waiting for pharmacist confirmation.`,
+        type: 'MEDICINE',
+      }).catch(() => {});
+    }
+
     res.status(201).json({
       success: true,
       message: 'Medicine order registered and inventory reserved.',
@@ -283,6 +303,26 @@ export async function updateOrderStatus(req: Request, res: Response): Promise<vo
       orderStatus: status,
       paymentStatus: order.paymentStatus,
     });
+
+    // Notify patient
+    if (order.userId) {
+      const statusTitleMap: Record<string, string> = {
+        CONFIRMED: `Order Confirmed (${order.orderId})`,
+        PREPARING: `Order In Preparation (${order.orderId})`,
+        READY_FOR_PICKUP: `Order Ready For Pickup (${order.orderId})`,
+        OUT_FOR_DELIVERY: `Out For Delivery (${order.orderId})`,
+        COMPLETED: `Order Fulfilled (${order.orderId})`,
+        CANCELLED: `Order Cancelled (${order.orderId})`,
+      };
+      const title = statusTitleMap[status] || `Order Status Updated: ${status}`;
+      createNotification({
+        userId: order.userId,
+        targetRole: 'PATIENT',
+        title,
+        message: note || `Your order status at ${order.pharmacyName} is now ${status.replace(/_/g, ' ')}.`,
+        type: 'MEDICINE',
+      }).catch(() => {});
+    }
 
     res.status(200).json({
       success: true,

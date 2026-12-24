@@ -17,6 +17,7 @@ export interface IHospital extends Document {
   operatingHours: string;
   services: string[];
   isVerified: boolean;
+  ownerId?: mongoose.Types.ObjectId;
   location: {
     type: 'Point';
     coordinates: [number, number]; // [longitude, latitude]
@@ -47,6 +48,7 @@ const HospitalSchema = new Schema<IHospital>(
     operatingHours: { type: String, default: '24 Hours Open' },
     services: [{ type: String }],
     isVerified: { type: Boolean, default: true },
+    ownerId: { type: Schema.Types.ObjectId, ref: 'User' },
     location: {
       type: {
         type: String,

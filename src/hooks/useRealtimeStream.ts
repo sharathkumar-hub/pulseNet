@@ -52,6 +52,7 @@ export function useRealtimeStream(onEvent?: (event: RealtimeEventPayload) => voi
         'ORDER_STATUS_UPDATED',
         'PAYMENT_UPDATED',
         'DONOR_AVAILABILITY_CHANGED',
+        'NOTIFICATION_CREATED',
       ];
 
       for (const eventType of eventTypes) {

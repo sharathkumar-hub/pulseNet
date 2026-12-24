@@ -17,6 +17,7 @@ export interface IBloodBank extends Document {
   bloodInventory: IBloodInventoryItem[];
   operatingHours: string;
   isVerified: boolean;
+  ownerId?: mongoose.Types.ObjectId;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -54,6 +55,7 @@ const BloodBankSchema = new Schema<IBloodBank>(
     bloodInventory: [BloodInventoryItemSchema],
     operatingHours: { type: String, default: '24/7 Emergency Reserve' },
     isVerified: { type: Boolean, default: true },
+    ownerId: { type: Schema.Types.ObjectId, ref: 'User' },
   },
   { timestamps: true }
 );

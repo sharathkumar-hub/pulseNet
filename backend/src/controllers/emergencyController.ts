@@ -12,6 +12,8 @@ import {
   calculateBearing 
 } from '../services/geospatialService.js';
 import { fetchNearbyOsmAmenities } from '../services/osmService.js';
+import { realtimeService } from '../services/realtimeService.js';
+import { createNotification } from './notificationController.js';
 
 export async function getNearbyResources(req: Request, res: Response): Promise<void> {
   try {
@@ -348,6 +350,47 @@ export async function createEmergencyRequest(req: Request, res: Response): Promi
 
     await newRequest.save();
 
+    // Broadcast SSE realtime event
+    realtimeService.broadcast('EMERGENCY_REQUEST_CREATED', {
+      id: newRequest._id.toString(),
+      type: newRequest.type,
+      patientName: newRequest.patientName,
+      hospitalName: newRequest.hospitalName,
+      bloodGroup: newRequest.bloodGroup,
+      unitsNeeded: newRequest.unitsNeeded,
+      medicineName: newRequest.medicineName,
+      urgency: newRequest.urgency,
+      contactPhone: newRequest.contactPhone,
+      locationName: newRequest.locationName,
+      status: newRequest.status,
+      createdAt: newRequest.createdAt.toISOString(),
+      matchedCount: newRequest.matchedCount,
+    });
+
+    // Notify hospitals & emergency responders
+    createNotification({
+      targetRole: 'HOSPITAL',
+      title: `Critical Emergency: ${newRequest.patientName}`,
+      message: `${newRequest.urgency} ${newRequest.type} emergency at ${newRequest.hospitalName}. Contact: ${newRequest.contactPhone}`,
+      type: 'EMERGENCY',
+    }).catch(() => {});
+
+    if (newRequest.type === 'BLOOD' && newRequest.bloodGroup) {
+      createNotification({
+        targetRole: 'BLOOD_BANK',
+        title: `Emergency Blood Request: ${newRequest.bloodGroup}`,
+        message: `${newRequest.unitsNeeded || 1} units of ${newRequest.bloodGroup} urgently needed at ${newRequest.hospitalName}.`,
+        type: 'BLOOD',
+      }).catch(() => {});
+
+      createNotification({
+        targetRole: 'DONOR',
+        title: `Urgent Blood Alert: ${newRequest.bloodGroup}`,
+        message: `Patient ${newRequest.patientName} at ${newRequest.hospitalName} urgently requires ${newRequest.bloodGroup} blood.`,
+        type: 'BLOOD',
+      }).catch(() => {});
+    }
+
     res.status(201).json({
       success: true,
       message: 'Emergency request broadcasted and persisted to database.',
@@ -355,6 +398,47 @@ export async function createEmergencyRequest(req: Request, res: Response): Promi
     });
   } catch (err: any) {
     res.status(500).json({ success: false, message: `Emergency request failed: ${err.message}` });
+  }
+}
+
+export async function updateEmergencyStatus(req: Request, res: Response): Promise<void> {
+  try {
+    const { id } = req.params;
+    const { status, note } = req.body;
+
+    const request = await EmergencyRequest.findById(id);
+    if (!request) {
+      res.status(404).json({ success: false, message: 'Emergency request not found' });
+      return;
+    }
+
+    request.status = status;
+    await request.save();
+
+    realtimeService.broadcast('EMERGENCY_STATUS_UPDATED', {
+      requestId: request._id.toString(),
+      status: request.status,
+      note,
+      timestamp: new Date().toISOString(),
+    });
+
+    if (request.userId) {
+      createNotification({
+        userId: request.userId,
+        targetRole: 'PATIENT',
+        title: `SOS Request Status: ${status}`,
+        message: note || `Your emergency request at ${request.hospitalName} status is now ${status}.`,
+        type: 'EMERGENCY',
+      }).catch(() => {});
+    }
+
+    res.status(200).json({
+      success: true,
+      message: `Emergency request status updated to ${status}.`,
+      request,
+    });
+  } catch (err: any) {
+    res.status(500).json({ success: false, message: err.message });
   }
 }
 

@@ -13,6 +13,8 @@ import bloodOrderRoutes from './routes/bloodOrderRoutes.js';
 import orderRoutes from './routes/orderRoutes.js';
 import paymentRoutes from './routes/paymentRoutes.js';
 import realtimeRoutes from './routes/realtimeRoutes.js';
+import notificationRoutes from './routes/notificationRoutes.js';
+import adminRoutes from './routes/adminRoutes.js';
 import { seedInitialDatabaseIfEmpty } from './seed/seedDatabase.js';
 
 dotenv.config();
@@ -88,6 +90,8 @@ app.use('/api/blood-orders', bloodOrderRoutes);
 app.use('/api/orders', orderRoutes);
 app.use('/api/payments', paymentRoutes);
 app.use('/api/realtime', realtimeRoutes);
+app.use('/api/notifications', notificationRoutes);
+app.use('/api/admin', adminRoutes);
 
 // Health Check Endpoint
 app.get('/api/health', (req, res) => {

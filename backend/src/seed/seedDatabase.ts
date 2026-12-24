@@ -9,6 +9,8 @@ import { Inventory } from '../models/Inventory.js';
 import { Donor } from '../models/Donor.js';
 import { EmergencyRequest } from '../models/EmergencyRequest.js';
 import { BloodOrder } from '../models/BloodOrder.js';
+import { Notification } from '../models/Notification.js';
+import { AuditLog } from '../models/AuditLog.js';
 
 dotenv.config();
 
@@ -26,6 +28,8 @@ export async function seedDatabase(): Promise<void> {
     await Donor.deleteMany({});
     await EmergencyRequest.deleteMany({});
     await BloodOrder.deleteMany({});
+    await Notification.deleteMany({});
+    await AuditLog.deleteMany({});
   } catch (clearErr: any) {
     console.warn('[PulseNet Seed] Notice while clearing collections:', clearErr.message);
   }
@@ -69,6 +73,42 @@ export async function seedDatabase(): Promise<void> {
   });
   await hospitalUser.save();
 
+  const bloodBankUser = new User({
+    name: 'Rotary Blood Bank Operator',
+    email: 'bloodbank@pulsenet.health',
+    password: 'Password123!',
+    role: 'BLOOD_BANK',
+    phone: '+91 80 2528 7903',
+    locality: 'New Thippasandra, HAL Stage',
+    organizationName: 'Rotary Bangalore TTK Central Blood Bank',
+    isVerified: true,
+  });
+  await bloodBankUser.save();
+
+  const donorUser = new User({
+    name: 'Vikram Rao',
+    email: 'donor@pulsenet.health',
+    password: 'Password123!',
+    role: 'DONOR',
+    phone: '+91 98450 11001',
+    locality: 'Indiranagar 100ft Road',
+    bloodGroup: 'O-',
+    isVerified: true,
+  });
+  await donorUser.save();
+
+  const adminUser = new User({
+    name: 'PulseNet Super Administrator',
+    email: 'admin@pulsenet.health',
+    password: 'Password123!',
+    role: 'ADMIN',
+    phone: '+91 99000 00001',
+    locality: 'Command Center Metro HQ',
+    organizationName: 'PulseNet Karnataka Command Center',
+    isVerified: true,
+  });
+  await adminUser.save();
+
   // 3. Insert Hospitals with GeoJSON coordinates [longitude, latitude]
   console.log('[PulseNet Seed] Inserting hospitals with 2dsphere indexing...');
   const hospitalsData = [
@@ -82,6 +122,7 @@ export async function seedDatabase(): Promise<void> {
       operatingHours: '24 Hours Emergency & Trauma',
       services: ['Level 1 Trauma Care', 'ICU Resuscitation', 'Anti-Venom Center', 'Oxygen Supply'],
       isVerified: true,
+      ownerId: hospitalUser._id,
       location: { type: 'Point', coordinates: [77.5850, 12.9650] }, // [lng, lat]
     },
     {
@@ -158,6 +199,7 @@ export async function seedDatabase(): Promise<void> {
       location: { type: 'Point', coordinates: [77.6520, 12.9730] },
       operatingHours: '24 Hours Component Separation & Dispatch',
       isVerified: true,
+      ownerId: bloodBankUser._id,
       bloodInventory: [
         { bloodGroup: 'O+', units: 28, lastUpdated: new Date() },
         { bloodGroup: 'O-', units: 6, lastUpdated: new Date() },
@@ -445,6 +487,7 @@ export async function seedDatabase(): Promise<void> {
   console.log('[PulseNet Seed] Inserting verified voluntary donors...');
   const donorsData = [
     {
+      userId: donorUser._id,
       donorCode: 'V-DONOR-101',
       bloodGroup: 'O+',
       eligibilityStatus: 'ELIGIBLE',
@@ -645,6 +688,68 @@ export async function seedDatabase(): Promise<void> {
     },
   ];
   await BloodOrder.insertMany(bloodOrdersData);
+
+  // 10. Insert Initial Role-Specific Notifications
+  console.log('[PulseNet Seed] Inserting initial role-specific notifications...');
+  const notificationsData = [
+    {
+      userId: patientUser._id,
+      targetRole: 'PATIENT',
+      title: 'Welcome to PulseNet Assistance',
+      message: 'Your emergency health profile is active. You can search live medicine stock, nearby pharmacies, blood reserves, and track emergency dispatch.',
+      type: 'SYSTEM',
+      read: false,
+    },
+    {
+      userId: patientUser._id,
+      targetRole: 'PATIENT',
+      title: 'Blood Dispatch En Route (#BLD-10248)',
+      message: 'A+ Blood Units (2) picked up by delivery partner. ETA ~14 mins to Victoria Hospital Complex.',
+      type: 'BLOOD',
+      read: false,
+    },
+    {
+      userId: pharmacyUser._id,
+      targetRole: 'PHARMACY',
+      title: 'Pharmacy Portal Initialized',
+      message: 'MedPlus 24/7 Care is live on PulseNet. Your medicine stock updates sync immediately with patient search.',
+      type: 'MEDICINE',
+      read: false,
+    },
+    {
+      userId: hospitalUser._id,
+      targetRole: 'HOSPITAL',
+      title: 'Hospital Emergency Desk Active',
+      message: 'Connected to regional blood banks and emergency dispatch network.',
+      type: 'EMERGENCY',
+      read: false,
+    },
+    {
+      userId: bloodBankUser._id,
+      targetRole: 'BLOOD_BANK',
+      title: 'Blood Reserves Monitoring Active',
+      message: 'Rotary Bangalore TTK Blood Bank reserve management is online with real-time SSE sync.',
+      type: 'BLOOD',
+      read: false,
+    },
+    {
+      userId: donorUser._id,
+      targetRole: 'DONOR',
+      title: 'Voluntary Donor Alerts Active',
+      message: 'You are registered as an O- Universal Donor. You will receive real-time notifications when critical blood needs arise in your zone.',
+      type: 'BLOOD',
+      read: false,
+    },
+    {
+      userId: adminUser._id,
+      targetRole: 'ADMIN',
+      title: 'System Online & Operational',
+      message: 'PulseNet Super Admin panel active. Real-time audit logs and facility verification enabled.',
+      type: 'SYSTEM',
+      read: false,
+    },
+  ];
+  await Notification.insertMany(notificationsData);
 
   console.log('[PulseNet Seed] Successfully populated all MongoDB collections!');
 }

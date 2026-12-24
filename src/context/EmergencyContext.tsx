@@ -40,6 +40,8 @@ import { orderApi, CreateOrderPayload } from '../services/api/orderApi';
 import { paymentApi } from '../services/api/paymentApi';
 import { useRealtimeStream, RealtimeEventPayload } from '../hooks/useRealtimeStream';
 
+import { notificationApi, AppNotification } from '../services/api/notificationApi';
+
 export type NavigationTab = 
   | 'HOME' 
   | 'MEDICINE' 
@@ -51,7 +53,10 @@ export type NavigationTab =
   | 'ABOUT' 
   | 'EMERGENCY_SOS' 
   | 'BLOOD_TRACKING'
-  | 'ORDER_HISTORY';
+  | 'ORDER_HISTORY'
+  | 'HOSPITAL_PORTAL'
+  | 'BLOOD_BANK_PORTAL'
+  | 'ADMIN_PORTAL';
 
 interface EmergencyContextType {
   // Navigation State
@@ -126,6 +131,13 @@ interface EmergencyContextType {
   setMedicineSearchQuery: (query: string) => void;
   selectedBloodGroup: BloodGroup | 'ALL';
   setSelectedBloodGroup: (group: BloodGroup | 'ALL') => void;
+
+  // Real-time Notifications
+  notifications: AppNotification[];
+  unreadNotificationsCount: number;
+  fetchNotifications: () => Promise<void>;
+  markNotificationRead: (id: string) => Promise<void>;
+  markAllNotificationsRead: () => Promise<void>;
 }
 
 const EmergencyContext = createContext<EmergencyContextType | undefined>(undefined);
@@ -172,37 +184,126 @@ export const EmergencyProvider: React.FC<{ children: ReactNode }> = ({ children 
   // Backend Nearby Results State (queried via MongoDB $geoNear)
   const [backendScanResult, setBackendScanResult] = useState<EmergencyScanResult | null>(null);
 
+  // Real-time Notifications State
+  const [notifications, setNotifications] = useState<AppNotification[]>([]);
+
+  const fetchNotifications = useCallback(async () => {
+    try {
+      const res = await notificationApi.getNotifications();
+      if (res.success && res.notifications) {
+        setNotifications(res.notifications);
+      }
+    } catch {
+      // offline / not logged in
+    }
+  }, []);
+
+  const markNotificationRead = useCallback(async (id: string) => {
+    try {
+      await notificationApi.markAsRead(id);
+      setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)));
+    } catch {
+      setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)));
+    }
+  }, []);
+
+  const markAllNotificationsRead = useCallback(async () => {
+    try {
+      await notificationApi.markAllAsRead();
+      setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+    } catch {
+      setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+    }
+  }, []);
+
+  const unreadNotificationsCount = useMemo(() => {
+    return notifications.filter((n) => !n.read).length;
+  }, [notifications]);
+
   // Real-time Event Listener via SSE
   const handleRealtimeEvent = useCallback((event: RealtimeEventPayload) => {
     switch (event.type) {
+      case 'NOTIFICATION_CREATED': {
+        const notif: AppNotification = event.data;
+        setNotifications((prev) => {
+          if (prev.some((n) => n.id === notif.id)) return prev;
+          return [notif, ...prev];
+        });
+        break;
+      }
       case 'INVENTORY_UPDATED': {
-        const { pharmacyId, medicineName, newQuantity, newStatus } = event.data;
-        setMedicines((prev) =>
-          prev.map((m) => {
-            if (
-              m.name.toLowerCase() === medicineName.toLowerCase() &&
-              (!pharmacyId || m.pharmacyId === pharmacyId)
-            ) {
-              return {
-                ...m,
+        const { pharmacyId, medicineName, newQuantity, newStatus, price, genericName, category, dosage, requiresPrescription, deleted, pharmacyName } = event.data;
+        if (deleted) {
+          setMedicines((prev) =>
+            prev.filter(
+              (m) =>
+                !(
+                  m.name.toLowerCase() === medicineName.toLowerCase() &&
+                  (!pharmacyId || m.pharmacyId === pharmacyId)
+                )
+            )
+          );
+        } else {
+          setMedicines((prev) => {
+            const idx = prev.findIndex(
+              (m) =>
+                m.name.toLowerCase() === medicineName.toLowerCase() &&
+                (!pharmacyId || m.pharmacyId === pharmacyId)
+            );
+            if (idx >= 0) {
+              const updated = [...prev];
+              updated[idx] = {
+                ...updated[idx],
                 stockQuantity: newQuantity,
                 stockStatus: newStatus,
+                price: typeof price === 'number' ? price : updated[idx].price,
+                genericName: genericName || updated[idx].genericName,
+                dosage: dosage || updated[idx].dosage,
+                category: category || updated[idx].category,
+                requiresPrescription: typeof requiresPrescription === 'boolean' ? requiresPrescription : updated[idx].requiresPrescription,
                 updatedMinutesAgo: 0,
               };
+              return updated;
+            } else if (newQuantity > 0) {
+              const newItem: Medicine = {
+                id: `med-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+                name: medicineName,
+                genericName: genericName || medicineName,
+                category: category || 'Emergency Care',
+                dosage: dosage || 'Standard Dosage',
+                price: price || 120,
+                requiresPrescription: Boolean(requiresPrescription),
+                stockQuantity: newQuantity,
+                stockStatus: newStatus,
+                pharmacyId: pharmacyId || '',
+                pharmacyName: pharmacyName || 'Verified Local Pharmacy',
+                pharmacyAddress: '',
+                pharmacyPhone: '',
+                pharmacyLocality: 'Central Metro',
+                pharmacyOperatingHours: '24/7',
+                pharmacyLat: 12.972,
+                pharmacyLng: 77.606,
+                updatedMinutesAgo: 0,
+              };
+              return [newItem, ...prev];
             }
-            return m;
-          })
-        );
+            return prev;
+          });
+        }
         break;
       }
       case 'BLOOD_INVENTORY_UPDATED': {
-        const { bloodBankId, bloodGroup, units } = event.data;
+        const { bloodBankId, bloodGroup, units, deactivated } = event.data;
         setRawBloodBanks((prev) =>
           prev.map((bb) => {
-            if (bb.id === bloodBankId) {
-              const updatedGroups = bb.availableBloodGroups.includes(bloodGroup)
-                ? bb.availableBloodGroups
-                : [...bb.availableBloodGroups, bloodGroup];
+            if (bb.id === bloodBankId || (!bb.id && bloodBankId)) {
+              const hasGroup = bb.availableBloodGroups.includes(bloodGroup);
+              let updatedGroups = bb.availableBloodGroups;
+              if (units > 0 && !hasGroup && !deactivated) {
+                updatedGroups = [...updatedGroups, bloodGroup];
+              } else if (units === 0 || deactivated) {
+                updatedGroups = updatedGroups.filter((g) => g !== bloodGroup);
+              }
               return {
                 ...bb,
                 availableBloodGroups: updatedGroups,
@@ -239,6 +340,17 @@ export const EmergencyProvider: React.FC<{ children: ReactNode }> = ({ children 
             return o;
           })
         );
+        setBloodOrders((prev) =>
+          prev.map((o) => {
+            if (o.id === orderNumber || o.orderId === orderNumber) {
+              return {
+                ...o,
+                currentStage: orderStatus || o.currentStage,
+              };
+            }
+            return o;
+          })
+        );
         break;
       }
       case 'PAYMENT_UPDATED': {
@@ -260,6 +372,13 @@ export const EmergencyProvider: React.FC<{ children: ReactNode }> = ({ children 
       case 'EMERGENCY_REQUEST_CREATED': {
         const req = event.data;
         setEmergencyRequests((prev) => [req, ...prev]);
+        break;
+      }
+      case 'EMERGENCY_STATUS_UPDATED': {
+        const { requestId, status } = event.data;
+        setEmergencyRequests((prev) =>
+          prev.map((r) => (r.id === requestId ? { ...r, status } : r))
+        );
         break;
       }
       case 'DONOR_AVAILABILITY_CHANGED': {
@@ -318,6 +437,8 @@ export const EmergencyProvider: React.FC<{ children: ReactNode }> = ({ children 
         if (medOrderRes.status === 'fulfilled' && medOrderRes.value?.orders?.length) {
           setMedicineOrders(medOrderRes.value.orders);
         }
+
+        fetchNotifications();
       } catch (err) {
         console.warn('[PulseNet Emergency] Live collections fetch error:', err);
       }
@@ -890,6 +1011,11 @@ export const EmergencyProvider: React.FC<{ children: ReactNode }> = ({ children 
       setMedicineSearchQuery,
       selectedBloodGroup,
       setSelectedBloodGroup,
+      notifications,
+      unreadNotificationsCount,
+      fetchNotifications,
+      markNotificationRead,
+      markAllNotificationsRead,
     }}>
       {children}
     </EmergencyContext.Provider>

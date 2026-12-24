@@ -10,7 +10,9 @@ import {
   ShieldCheck, 
   Eye, 
   EyeOff,
-  CheckCircle2
+  CheckCircle2,
+  AlertCircle,
+  Loader2
 } from 'lucide-react';
 import { useAuth, UserRole } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
@@ -35,25 +37,32 @@ export const LoginPage: React.FC<{ onClose?: () => void }> = ({ onClose }) => {
   } = useAuth();
   const { showToast } = useToast();
 
-  const [authMethod, setAuthMethod] = useState<'SOCIAL_AADHAAR' | 'EMAIL'>('SOCIAL_AADHAAR');
+  const [authMethod, setAuthMethod] = useState<'SOCIAL_AADHAAR' | 'EMAIL'>('EMAIL');
   const [selectedRole, setSelectedRole] = useState<UserRole>('PATIENT');
   const [roleOpen, setRoleOpen] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email) return;
+    if (!email || !password) {
+      setFormError('Email and password are required.');
+      return;
+    }
+    setFormError(null);
     setIsSubmitting(true);
     const res = await login(email, selectedRole, password);
     setIsSubmitting(false);
     if (res.success) {
-      showToast(`Signed in successfully as ${ROLE_LABELS[selectedRole]}!`, 'success');
+      showToast(`Signed in as ${ROLE_LABELS[selectedRole]}!`, 'success');
       if (onClose) onClose();
     } else {
-      showToast(res.message || 'Login failed. Please check credentials.', 'error');
+      const msg = res.message || 'Login failed. Please check your credentials.';
+      setFormError(msg);
+      showToast(msg, 'error');
     }
   };
 
@@ -217,6 +226,14 @@ export const LoginPage: React.FC<{ onClose?: () => void }> = ({ onClose }) => {
           {authMethod === 'EMAIL' && (
             <form onSubmit={handleSubmit} className="space-y-3.5 animate-in fade-in duration-150">
               
+              {/* Inline error box */}
+              {formError && (
+                <div className="flex items-start gap-2.5 p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-400">
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                  <p className="text-xs font-semibold leading-snug">{formError}</p>
+                </div>
+              )}
+
               {/* Role selector */}
               <div>
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
@@ -238,7 +255,7 @@ export const LoginPage: React.FC<{ onClose?: () => void }> = ({ onClose }) => {
                         <button
                           key={r}
                           type="button"
-                          onClick={() => { setSelectedRole(r); setRoleOpen(false); }}
+                          onClick={() => { setSelectedRole(r); setRoleOpen(false); setFormError(null); }}
                           className={`w-full text-left px-3 py-2 rounded-xl text-xs font-semibold transition-colors flex items-center justify-between ${
                             selectedRole === r
                               ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400 font-bold'
@@ -252,20 +269,23 @@ export const LoginPage: React.FC<{ onClose?: () => void }> = ({ onClose }) => {
                     </div>
                   )}
                 </div>
+                <p className="text-[10px] text-slate-500 mt-1.5">
+                  ⚠ Select the role that matches your registered account. Role mismatch will be rejected.
+                </p>
               </div>
 
               {/* Email */}
               <div>
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Email or Mobile Number
+                  Email Address
                 </label>
                 <div className="relative">
                   <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                   <input
-                    type="text"
+                    type="email"
                     required
                     value={email}
-                    onChange={(e) => setEmail(e.target.value)}
+                    onChange={(e) => { setEmail(e.target.value); setFormError(null); }}
                     placeholder="name@example.com"
                     className="w-full pl-10 pr-3.5 py-2.5 text-xs bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-rose-500 focus:ring-1 focus:ring-rose-500 transition-all"
                   />
@@ -288,7 +308,7 @@ export const LoginPage: React.FC<{ onClose?: () => void }> = ({ onClose }) => {
                     type={showPassword ? 'text' : 'password'}
                     required
                     value={password}
-                    onChange={(e) => setPassword(e.target.value)}
+                    onChange={(e) => { setPassword(e.target.value); setFormError(null); }}
                     placeholder="••••••••"
                     className="w-full pl-10 pr-10 py-2.5 text-xs bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-slate-900 dark:text-white focus:outline-none focus:border-rose-500 focus:ring-1 focus:ring-rose-500 transition-all"
                   />
@@ -305,10 +325,12 @@ export const LoginPage: React.FC<{ onClose?: () => void }> = ({ onClose }) => {
               {/* Sign In button */}
               <button
                 type="submit"
-                className="w-full py-3 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs flex items-center justify-center gap-2 transition-all shadow-lg shadow-rose-600/25 mt-1"
+                disabled={isSubmitting}
+                className="w-full py-3 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-60 text-white font-bold text-xs flex items-center justify-center gap-2 transition-all shadow-lg shadow-rose-600/25 mt-1"
               >
-                <span>Sign In as {ROLE_LABELS[selectedRole]}</span>
-                <ArrowRight className="w-4 h-4" />
+                {isSubmitting
+                  ? <><Loader2 className="w-4 h-4 animate-spin" /> Signing in…</>
+                  : <><span>Sign In as {ROLE_LABELS[selectedRole]}</span><ArrowRight className="w-4 h-4" /></>}
               </button>
 
             </form>

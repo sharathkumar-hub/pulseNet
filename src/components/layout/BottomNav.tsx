@@ -1,5 +1,19 @@
 import React from 'react';
-import { Activity, Pill, Droplet, Truck, Map, AlertCircle, FileText, Store, Heart, Building2, User } from 'lucide-react';
+import { 
+  Activity, 
+  Pill, 
+  Droplet, 
+  Truck, 
+  Map, 
+  AlertCircle, 
+  FileText, 
+  Store, 
+  Heart, 
+  Building2, 
+  User,
+  ShieldAlert,
+  LayoutDashboard
+} from 'lucide-react';
 import { useEmergency, NavigationTab } from '../../context/EmergencyContext';
 import { useAuth } from '../../context/AuthContext';
 
@@ -11,30 +25,37 @@ export const BottomNav: React.FC = () => {
     switch (role) {
       case 'PHARMACY':
         return [
-          { id: 'PHARMACY_PORTAL' as NavigationTab, label: 'Store', icon: Store },
+          { id: 'PHARMACY_PORTAL' as NavigationTab, label: 'Inventory', icon: Store },
           { id: 'MEDICINE' as NavigationTab, label: 'Search', icon: Pill },
-          { id: 'DASHBOARD' as NavigationTab, label: 'Dashboard', icon: User },
+        ];
+      case 'HOSPITAL':
+        return [
+          { id: 'HOSPITAL_PORTAL' as NavigationTab, label: 'Reserves', icon: Building2 },
+          { id: 'BLOOD_TRACKING' as NavigationTab, label: 'Dispatch', icon: Truck },
+          { id: 'ORDER_HISTORY' as NavigationTab, label: 'Logs', icon: FileText },
+        ];
+      case 'BLOOD_BANK':
+        return [
+          { id: 'BLOOD_BANK_PORTAL' as NavigationTab, label: 'Blood Stocks', icon: Droplet },
+          { id: 'BLOOD' as NavigationTab, label: 'Requests', icon: AlertCircle },
         ];
       case 'DONOR':
         return [
           { id: 'DONOR_PORTAL' as NavigationTab, label: 'Donor Hub', icon: Heart },
           { id: 'BLOOD' as NavigationTab, label: 'Requests', icon: Droplet },
-          { id: 'DASHBOARD' as NavigationTab, label: 'Profile', icon: User },
         ];
-      case 'HOSPITAL':
+      case 'ADMIN':
         return [
-          { id: 'PHARMACY_PORTAL' as NavigationTab, label: 'Reserves', icon: Building2 },
-          { id: 'BLOOD_TRACKING' as NavigationTab, label: 'Dispatch', icon: Truck },
-          { id: 'ORDER_HISTORY' as NavigationTab, label: 'Logs', icon: FileText },
+          { id: 'ADMIN_PORTAL' as NavigationTab, label: 'Command', icon: ShieldAlert },
+          { id: 'MAP' as NavigationTab, label: 'Map', icon: Map },
         ];
       case 'PATIENT':
       default:
         return [
-          { id: 'HOME' as NavigationTab, label: 'Help', icon: Activity },
+          { id: 'DASHBOARD' as NavigationTab, label: 'Dashboard', icon: LayoutDashboard },
           { id: 'MEDICINE' as NavigationTab, label: 'Medicine', icon: Pill },
           { id: 'BLOOD' as NavigationTab, label: 'Blood', icon: Droplet },
-          { id: 'BLOOD_TRACKING' as NavigationTab, label: 'Track', icon: Truck },
-          { id: 'DASHBOARD' as NavigationTab, label: 'Profile', icon: User },
+          { id: 'ORDER_HISTORY' as NavigationTab, label: 'Orders', icon: FileText },
         ];
     }
   };
@@ -61,16 +82,18 @@ export const BottomNav: React.FC = () => {
           );
         })}
 
-        {/* SOS Floating Action Trigger */}
-        <button
-          onClick={() => setIsSosModalOpen(true)}
-          className="flex flex-col items-center py-1 px-2 text-rose-500 font-bold"
-        >
-          <div className="w-6 h-6 rounded-full bg-rose-600 text-white flex items-center justify-center shadow-lg shadow-rose-600/40">
-            <AlertCircle className="w-4 h-4" />
-          </div>
-          <span className="text-[10px] mt-0.5 text-rose-500 font-bold">SOS</span>
-        </button>
+        {/* SOS Floating Action Trigger for Patient */}
+        {role === 'PATIENT' && (
+          <button
+            onClick={() => setIsSosModalOpen(true)}
+            className="flex flex-col items-center py-1 px-2 text-rose-500 font-bold"
+          >
+            <div className="w-6 h-6 rounded-full bg-rose-600 text-white flex items-center justify-center shadow-lg shadow-rose-600/40">
+              <AlertCircle className="w-4 h-4" />
+            </div>
+            <span className="text-[10px] mt-0.5 text-rose-500 font-bold">SOS</span>
+          </button>
+        )}
       </div>
     </div>
   );

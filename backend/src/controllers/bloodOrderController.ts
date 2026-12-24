@@ -1,5 +1,7 @@
 import { Request, Response } from 'express';
 import { BloodOrder, BloodOrderStage } from '../models/BloodOrder.js';
+import { realtimeService } from '../services/realtimeService.js';
+import { createNotification } from './notificationController.js';
 
 export async function getBloodOrders(req: Request, res: Response): Promise<void> {
   try {
@@ -103,6 +105,34 @@ export async function createBloodOrder(req: Request, res: Response): Promise<voi
 
     await newOrder.save();
 
+    realtimeService.broadcast('ORDER_CREATED', {
+      orderId: newOrder._id.toString(),
+      orderNumber: newOrder.orderId,
+      bloodGroup: newOrder.bloodGroup,
+      units: newOrder.units,
+      patientName: newOrder.patientName,
+      hospitalName: newOrder.hospitalName,
+      currentStage: newOrder.currentStage,
+      type: 'BLOOD',
+    });
+
+    createNotification({
+      targetRole: 'HOSPITAL',
+      title: `Emergency Blood Dispatch: ${newOrder.orderId}`,
+      message: `${newOrder.units} Units of ${newOrder.bloodGroup} allocated for ${newOrder.patientName} at ${newOrder.hospitalName}.`,
+      type: 'BLOOD',
+    }).catch(() => {});
+
+    if (newOrder.userId) {
+      createNotification({
+        userId: newOrder.userId,
+        targetRole: 'PATIENT',
+        title: `Blood Dispatch Confirmed (${newOrder.orderId})`,
+        message: `${newOrder.units} Units of ${newOrder.bloodGroup} blood en-route to ${newOrder.hospitalName}.`,
+        type: 'BLOOD',
+      }).catch(() => {});
+    }
+
     res.status(201).json({
       success: true,
       message: 'Blood order created and saved to MongoDB.',
@@ -159,6 +189,24 @@ export async function advanceOrderStage(req: Request, res: Response): Promise<vo
     });
 
     await order.save();
+
+    realtimeService.broadcast('ORDER_STATUS_UPDATED', {
+      orderId: order._id.toString(),
+      orderNumber: order.orderId,
+      orderStatus: nextStage,
+      type: 'BLOOD',
+      distanceRemainingKm: order.distanceRemainingKm,
+    });
+
+    if (order.userId) {
+      createNotification({
+        userId: order.userId,
+        targetRole: 'PATIENT',
+        title: `Blood Dispatch Stage: ${nextStage.replace(/_/g, ' ')}`,
+        message: `Order ${order.orderId} is now at stage ${nextStage.replace(/_/g, ' ')}. Estimated delivery: ${order.estimatedDeliveryTime}.`,
+        type: 'BLOOD',
+      }).catch(() => {});
+    }
 
     res.status(200).json({
       success: true,

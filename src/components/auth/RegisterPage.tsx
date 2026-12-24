@@ -40,12 +40,16 @@ export const RegisterPage: React.FC<{ onClose?: () => void }> = ({ onClose }) =>
   const handleRegisterSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!email || !fullName) return;
+    if (!password) {
+      showToast('Password is required to create an account.', 'error');
+      return;
+    }
 
     setIsSubmitting(true);
     const res = await register({
       name: orgName || fullName,
       email,
-      password: password || 'Password123!',
+      password,
       role: selectedRole,
       phone,
       locality,

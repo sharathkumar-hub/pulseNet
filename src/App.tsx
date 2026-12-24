@@ -11,6 +11,8 @@ import { MedicineSearch } from './components/medicine/MedicineSearch';
 import { BloodSearch } from './components/blood/BloodSearch';
 import { CustomMapView } from './components/map/CustomMapView';
 import { PharmacyPortal } from './components/pharmacy/PharmacyPortal';
+import { PharmacyDashboard } from './components/pharmacy/PharmacyDashboard';
+import { BloodBankDashboard } from './components/blood/BloodBankDashboard';
 import { UserDashboard } from './components/dashboard/UserDashboard';
 import { AboutPage } from './components/about/AboutPage';
 import { RequestTrackerModal } from './components/emergency/RequestTrackerModal';
@@ -24,6 +26,7 @@ import { PatientOrders } from './components/patient/PatientOrders';
 import { PatientProfile } from './components/patient/PatientProfile';
 import { DonorDashboardView } from './components/donor/DonorDashboardView';
 import { HospitalDashboard } from './components/hospital/HospitalDashboard';
+import { AdminDashboard } from './components/admin/AdminDashboard';
 import { TopEmergencyNotification } from './components/common/TopEmergencyNotification';
 
 const AppContent: React.FC = () => {
@@ -58,12 +61,25 @@ const AppContent: React.FC = () => {
   }
 
   const renderCurrentView = () => {
-    // Role-Based Views
-    if (role === 'DONOR' && activeTab === 'DONOR_PORTAL') {
-      return <DonorDashboardView />;
+    // ── Role-Specific Primary Dashboard Views ─────────────────────────────────
+    // BLOOD_BANK: their dedicated blood inventory + request management dashboard
+    if (role === 'BLOOD_BANK') {
+      return <BloodBankDashboard />;
     }
+
+    // PHARMACY: their inventory management dashboard (not the patient-facing search)
+    if (role === 'PHARMACY' && (activeTab === 'PHARMACY_PORTAL' || activeTab === 'DASHBOARD')) {
+      return <PharmacyDashboard />;
+    }
+
+    // HOSPITAL: their blood reserves + medicine inventory dashboard
     if (role === 'HOSPITAL' && activeTab === 'PHARMACY_PORTAL') {
       return <HospitalDashboard />;
+    }
+
+    // DONOR: their donor-specific portal
+    if (role === 'DONOR' && activeTab === 'DONOR_PORTAL') {
+      return <DonorDashboardView />;
     }
 
     switch (activeTab) {
@@ -78,14 +94,15 @@ const AppContent: React.FC = () => {
       case 'MAP':
         return (
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-4">
-            <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white">Full Regional Map & Resource Grid</h1>
+            <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white">Full Regional Map &amp; Resource Grid</h1>
             <CustomMapView filterMode="ALL" />
           </div>
         );
       case 'DONOR_PORTAL':
         return <DonorDashboardView />;
       case 'PHARMACY_PORTAL':
-        return role === 'HOSPITAL' ? <HospitalDashboard /> : <PharmacyPortal />;
+        // For PATIENT / generic users: patient-facing pharmacy search portal
+        return <PharmacyPortal />;
       case 'DASHBOARD':
         return role === 'PATIENT' ? <PatientProfile /> : <UserDashboard />;
       case 'ABOUT':

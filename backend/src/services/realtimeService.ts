@@ -9,6 +9,7 @@ export type RealtimeEventType =
   | 'ORDER_STATUS_UPDATED'
   | 'PAYMENT_UPDATED'
   | 'DONOR_AVAILABILITY_CHANGED'
+  | 'NOTIFICATION_CREATED'
   | 'HEARTBEAT';
 
 export interface RealtimeMessage {

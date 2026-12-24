@@ -8,6 +8,37 @@ export const donorApi = {
     return apiRequest(`/donors?${params.toString()}`);
   },
 
+  async getMyProfile(): Promise<{
+    success: boolean;
+    donor: {
+      id: string;
+      donorCode: string;
+      bloodGroup: BloodGroup;
+      serviceArea: string;
+      isAvailable: boolean;
+      isVerified: boolean;
+      totalDonations: number;
+      responseRate: string;
+      availabilitySchedule?: string;
+      contactNumber: string;
+      lastDonationDate?: string;
+    };
+  }> {
+    return apiRequest('/donors/me');
+  },
+
+  async updateMyProfile(data: {
+    bloodGroup?: BloodGroup;
+    serviceArea?: string;
+    availabilitySchedule?: string;
+    contactNumber?: string;
+  }): Promise<{ success: boolean; message: string; donor: any }> {
+    return apiRequest('/donors/me', {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    });
+  },
+
   async registerDonor(data: {
     bloodGroup: BloodGroup;
     serviceArea: string;
@@ -15,15 +46,27 @@ export const donorApi = {
     latitude?: number;
     longitude?: number;
   }): Promise<{ success: boolean; message: string; donor: any }> {
-    return apiRequest('/donors', {
+    return apiRequest('/donors/register', {
       method: 'POST',
       body: JSON.stringify(data),
     });
   },
 
-  async toggleAvailability(donorId: string): Promise<{ success: boolean; message: string; isAvailable: boolean }> {
-    return apiRequest(`/donors/${donorId}/availability`, {
+  async toggleAvailability(donorId?: string): Promise<{ success: boolean; message: string; isAvailable: boolean }> {
+    const path = donorId ? `/donors/${donorId}/toggle-availability` : '/donors/toggle-availability';
+    return apiRequest(path, {
       method: 'PUT',
+    });
+  },
+
+  async respondToRequest(
+    requestId: string,
+    accepted: boolean,
+    note?: string
+  ): Promise<{ success: boolean; message: string; request: any }> {
+    return apiRequest(`/donors/requests/${requestId}/respond`, {
+      method: 'POST',
+      body: JSON.stringify({ accepted, note }),
     });
   },
 };
